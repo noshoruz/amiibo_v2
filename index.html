@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zelda amiibo Dex</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0d3b2e"><link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--g:#0d3b2e;--gold:#e8c35a;--red:#e60012;--card:#fffdf4;--ink:#1d2b24}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:#fff;background:radial-gradient(circle at 20% 0,#1b6a52,#0d3b2e 55%,#06201a) fixed;min-height:100vh}
+header{position:sticky;top:0;z-index:5;padding:12px 14px;background:rgba(6,32,26,.85);backdrop-filter:blur(10px);border-bottom:2px solid var(--gold)}
+h1{margin:0 0 8px;font-size:1.25rem;display:flex;align-items:center;gap:8px;justify-content:space-between}h1 small{font-weight:400;opacity:.7;font-size:.75rem}
+.row{display:flex;gap:8px;flex-wrap:wrap}input,select,a.btn,button{font:inherit;border-radius:999px;border:0;padding:8px 14px}
+input{flex:1;min-width:140px}a.btn,button.pill{background:var(--red);color:#fff;text-decoration:none;font-weight:700;cursor:pointer}
+.tabs button{background:#ffffff22;color:#fff;cursor:pointer}.tabs button.on{background:var(--gold);color:#222;font-weight:700}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:16px;max-width:1200px;margin:auto}
+.card{position:relative;background:var(--card);color:var(--ink);border-radius:16px;overflow:hidden;cursor:pointer;border-top:8px solid var(--red);box-shadow:0 6px 16px #0006;transition:transform .2s;animation:in .4s both}
+.card:hover{transform:translateY(-6px) rotate(-1deg)}@keyframes in{from{opacity:0;transform:translateY(14px)}}
+.card .img{aspect-ratio:1;display:grid;place-items:center;background:radial-gradient(circle,#fff,#e9e2c4)}.card img{width:80%;height:80%;object-fit:contain;filter:drop-shadow(0 6px 4px #0004)}
+.card .t{padding:8px 10px;font-weight:700;font-size:.85rem}.card .s{font-size:.7rem;opacity:.6;font-weight:400}
+.fav{position:absolute;top:6px;right:6px;background:#fff;border-radius:50%;width:32px;height:32px;padding:0;font-size:1.1rem;box-shadow:0 2px 6px #0004;cursor:pointer;color:#bbb}.fav.on{color:var(--red)}
+.num{position:absolute;top:6px;left:8px;font-size:.7rem;font-weight:700;color:#0008}
+dialog{border:0;border-radius:20px;max-width:560px;width:94%;padding:0;color:var(--ink);background:var(--card)}dialog::backdrop{background:#000a}
+.hd{background:linear-gradient(135deg,var(--red),#a3000d);color:#fff;padding:16px;display:flex;gap:14px;align-items:center}.hd img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:14px}
+.bd{padding:14px 18px 20px}.game{margin:10px 0;border-left:5px solid var(--gold);padding:4px 10px}.game b{display:block}.chips span{display:inline-block;background:#e8f1ec;border-radius:999px;padding:3px 10px;margin:2px;font-size:.8rem}
+.x{margin-left:auto;background:#fff3;color:#fff;cursor:pointer}.note{font-size:.72rem;opacity:.65}#msg{text-align:center;padding:30px}
+</style></head><body>
+<header><h1>🗡️ Zelda amiibo Dex <small id="cnt"></small></h1>
+<div class="row"><input id="q" type="search" placeholder="Buscar amiibo…"><select id="ser"></select><a class="btn" href="https://allmiibo.aolabs.cl/" target="_blank" rel="noopener">AllMiibo ↗</a><button class="pill" id="inst" hidden>Instalar</button></div>
+<div class="row tabs" style="margin-top:8px"><button data-f="all" class="on">Todos</button><button data-f="fav">♥ Favoritos</button></div></header>
+<main id="grid"></main><div id="msg">Cargando colección…</div>
+<dialog id="dlg"></dialog>
+<script>
+const API='https://www.amiiboapi.com/api/amiibo/';
+const IMG=(h,t)=>`https://raw.githubusercontent.com/8bitDream/AmiiboAPI/master/images/icon_${h}-${t}.png`;
+const ZC=['link','zelda','toon link','young link','sheik','ganondorf','wolf link','tulin','yunobo','sidon','riju','mipha','revali','daruk','urbosa','guardian','bokoblin','mineru','skull kid'];
+const L=(a)=>a;
+/* Drops por amiibo. Claves = fragmento del nombre. Fuentes: IGN, Polygon, Game8, Zelda Wiki. "oot" = sin datos confirmados */
+const DROPS=[
+{k:['bokoblin'],botw:['Pieza de Bokoblin (armas/escudos Boko)','Arco/armas aleatorias'],totk:['Tela de parapente Bokoblin','Armas y escudos Boko','Tripas y carne de Bokoblin']},
+{k:['daruk'],botw:['Casco Divino Vah Rudania','Minerales y gemas'],totk:['Tela Campeón Goron','Casco Divino Vah Rudania','Trituradora de rocas','Minerales y gemas']},
+{k:['mipha'],botw:['Casco Divino Vah Ruta','Lanza Plateada, Diamante'],totk:['Tela Campeón Zora','Casco Divino Vah Ruta','Lanza Zora y pescados']},
+{k:['revali'],botw:['Casco Divino Vah Medoh','Arco Halcón, Diamante'],totk:['Tela Campeón Rito','Casco Divino Vah Medoh','Arco Halcón y Golondrina','Flechas, hierbas y vegetales']},
+{k:['urbosa'],botw:['Casco Divino Vah Naboris','Armas y gemas'],totk:['Tela Campeón Gerudo','Casco Divino Vah Naboris']},
+{k:['guardian'],botw:['Carne cruda x varias, flechas x5','Armas antiguas'],totk:['Tela Ancestral Sheikah','Armas oxidadas, Hoja Antigua','Cajas de hierro con flechas y materiales']},
+{k:['archer'],botw:['Armas y arcos aleatorios'],totk:['Tela Túnica de Recuerdos','Arcos, Hoja Antigua','Carne y pescados']},
+{k:['rider'],botw:['Cofre con arma rara, setas, bridas y sillas'],totk:['Tela Capucha Hylian','Espada ancha del soldado','Setas']},
+{k:['wolf'],botw:['Invoca a Link Lobo en cada escaneo','Corazones/ayuda (Cueva Lobo)'],totk:['Material y armas genéricas']},
+{k:['tulin','yunobo','sidon','riju'],botw:['Botín genérico (armas y materiales)'],totk:['Tela y recompensas propias del campeón (ver wiki)']},
+{k:['ganondorf'],botw:['Barril bomba (60%)','Tripas de Bokoblin (40%)'],totk:['Recompensas de Ganondorf (ver wiki)']},
+{k:['zelda'],botw:['Hierba Hyrule (35%)','Safflinas, Zanahoria veloz, Cardo, Armoranth, Belladona azul, Calabaza (5-10% c/u)','Piedras raras y hierbas'],totk:['Tela Princesa de Hyrule (BotW)','Piedras raras, hierbas']},
+{k:['link'],botw:['Espadas y escudos: Caballero, Soldado, Viajero','Flechas de fuego/hielo/rayo/bomba x5','Estandarte y botín raro según edición'],totk:['Tela Atuendo del Campeón (TotK Link)','Espada ancha del caballero (oxidada/limpia)','Setas variadas','Armas Royal Broadsword (requiere Isla del Cielo)']},
+];
+const ser=s=>s;
+let all=[],fav=new Set(JSON.parse(localStorage.fav||'[]')),filter='all';
+const $=id=>document.getElementById(id);
+function drops(a){const n=(a.name+' '+a.character).toLowerCase();return DROPS.find(d=>d.k.some(k=>n.includes(k)))}
+async function load(){
+ try{const r=await fetch(API+'?showusage');const j=await r.json();
+  all=j.amiibo.filter(a=>/zelda/i.test(a.gameSeries)||ZC.includes(a.character.toLowerCase())&&/smash|legend|zelda/i.test(a.amiiboSeries+a.gameSeries)||/zelda|link/i.test(a.amiiboSeries));
+  all.sort((a,b)=>(a.release?.na||'').localeCompare(b.release?.na||''));
+  localStorage.zc=JSON.stringify(all);
+ }catch(e){all=JSON.parse(localStorage.zc||'[]')}
+ const ss=[...new Set(all.map(a=>a.amiiboSeries))];$('ser').innerHTML='<option value="">Todas las series</option>'+ss.map(s=>`<option>${s}</option>`).join('');
+ $('msg').textContent=all.length?'':'Sin conexión y sin caché aún.';render()}
+const id=a=>a.head+a.tail;
+function render(){const q=$('q').value.toLowerCase(),s=$('ser').value;
+ const list=all.filter(a=>(!s||a.amiiboSeries==s)&&(filter=='all'||fav.has(id(a)))&&(a.name+a.amiiboSeries).toLowerCase().includes(q));
+ $('cnt').textContent=`${list.length}/${all.length} · ♥ ${fav.size}`;
+ $('grid').innerHTML=list.map((a,i)=>`<div class="card" style="animation-delay:${Math.min(i,20)*25}ms" data-i="${id(a)}"><span class="num">#${String(all.indexOf(a)+1).padStart(2,'0')}</span><button class="fav ${fav.has(id(a))?'on':''}" data-f="${id(a)}">♥</button><div class="img"><img loading="lazy" src="${IMG(a.head,a.tail)}" alt="${a.name}"></div><div class="t">${a.name}<div class="s">${a.amiiboSeries}</div></div></div>`).join('')}
+function toggle(i){fav.has(i)?fav.delete(i):fav.add(i);localStorage.fav=JSON.stringify([...fav]);render()}
+const chips=a=>a.map(x=>`<span>${x}</span>`).join('');
+function open(i){const a=all.find(x=>id(x)==i),d=drops(a);
+ $('dlg').innerHTML=`<div class="hd"><img src="${IMG(a.head,a.tail)}"><div><h2 style="margin:0">${a.name}</h2><small>${a.amiiboSeries} · ${a.type}</small></div><button class="x" onclick="dlg.close()">✕</button></div><div class="bd">
+ <div class="game"><b>🌿 Breath of the Wild</b><div class="chips">${chips(d?d.botw:['Botín genérico'])}</div></div>
+ <div class="game"><b>🌌 Tears of the Kingdom</b><div class="chips">${chips(d?d.totk:['Botín genérico'])}</div></div>
+ <div class="game"><b>🎵 Ocarina of Time (remake)</b><div class="chips"><span>Sin datos confirmados de amiibo</span></div></div>
+ <button class="pill" onclick="toggle('${i}');dlg.close()">${fav.has(i)?'Quitar de favoritos':'♥ Agregar a favoritos'}</button>
+ <p class="note">Las probabilidades varían: cada escaneo tira al azar (y 1 vez al día por amiibo en BotW).</p></div>`;$('dlg').showModal()}
+$('grid').onclick=e=>{const f=e.target.closest('.fav');if(f)return toggle(f.dataset.f);const c=e.target.closest('.card');if(c)open(c.dataset.i)};
+$('q').oninput=$('ser').onchange=render;
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));render()});
+let ev;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('inst').hidden=false});$('inst').onclick=()=>ev&&ev.prompt();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+load();
+</script></body></html>
